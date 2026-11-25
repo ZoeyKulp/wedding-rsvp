@@ -506,21 +506,34 @@ function ensureHeaders_(sh) {
 function giftLine_() {
   const gift = giftConfig_();
   if (!gift) return '';
-  if (gift.paybox) return '\n\nלמתנה לזוג 🎁\n' + gift.paybox;
-  return '\n\nלמתנה לזוג 🎁 ביט למספר ' + gift.bit;
+  const lines = ['\n\nלמתנה לזוג 🎁'];
+  if (gift.paybox) lines.push(gift.bitUrl || gift.bit ? 'ב־PayBox:\n' + gift.paybox : gift.paybox);
+  if (gift.bitUrl) lines.push((gift.paybox ? 'או בביט:\n' : 'בביט:\n') + gift.bitUrl);
+  else if (gift.bit) lines.push((gift.paybox ? 'או בביט למספר ' : 'בביט למספר ') + gift.bit);
+  return lines.join('\n');
 }
 
 // ---------------------- מתנה ----------------------
 
-/** שומר את פרטי המתנה ב-Script Properties: נשארים בגוגל בלבד, ולא נמחקים כשמדביקים קוד חדש */
+/**
+ * שומר את פרטי המתנה ב-Script Properties: נשארים בגוגל בלבד, ולא נמחקים כשמדביקים קוד חדש.
+ * אפשר לשמור גם PayBox וגם ביט: כל הזנה מעדכנת רק את מה שהוזן.
+ */
 function setupGift() {
   const ui = SpreadsheetApp.getUi();
-  const current = giftConfig_();
+  const current = giftConfig_() || {};
+  const shown = [
+    current.paybox && `PayBox: ${current.paybox}`,
+    current.bitUrl && `ביט: ${current.bitUrl}`,
+    current.bit && `ביט: ${current.bit}`,
+  ].filter(Boolean);
   const res = ui.prompt(
     '🎁 פרטי מתנה',
-    'מספר טלפון לביט, או קישור תשלום (קישור אישי מביט / קבוצת PayBox).\n' +
-      'הפרטים ייכנסו לתזכורת של יום החתונה. כדי להסיר, משאירים ריק.' +
-      (current ? `\n\nכרגע מוגדר: ${current.paybox || current.bit}` : ''),
+    'מדביקים אחד מאלה (כל פעם אחד):\n' +
+      '• קישור לקבוצת PayBox\n' +
+      '• קישור לביט, או מספר טלפון לביט\n\n' +
+      'כדי להסיר: כותבים "מחק ביט" או "מחק פייבוקס". שדה ריק מוחק הכל.' +
+      (shown.length ? `\n\nכרגע מוגדר:\n${shown.join('\n')}` : '\n\nכרגע לא מוגדר כלום.'),
     ui.ButtonSet.OK_CANCEL
   );
   if (res.getSelectedButton() !== ui.Button.OK) return;
@@ -528,23 +541,30 @@ function setupGift() {
   const value = res.getResponseText().trim();
   const props = PropertiesService.getScriptProperties();
   const digits = value.replace(/\D/g, '');
+  const clearBit = () => { props.deleteProperty('GIFT_BIT_PHONE'); props.deleteProperty('GIFT_BIT_URL'); };
   if (!value) {
     props.deleteProperty('GIFT_PAYBOX_URL');
-    props.deleteProperty('GIFT_BIT_PHONE');
+    clearBit();
+  } else if (/^מחק\s*ביט$/.test(value)) {
+    clearBit();
+  } else if (/^מחק\s*(פייבוקס|paybox)$/i.test(value)) {
+    props.deleteProperty('GIFT_PAYBOX_URL');
+  } else if (/^https:\/\//.test(value) && /bit/i.test(value) && !/paybox/i.test(value)) {
+    clearBit();
+    props.setProperty('GIFT_BIT_URL', value);
   } else if (/^https:\/\//.test(value)) {
     props.setProperty('GIFT_PAYBOX_URL', value);
-    props.deleteProperty('GIFT_BIT_PHONE');
   } else if (/^05\d{8}$/.test(digits)) {
+    clearBit();
     props.setProperty('GIFT_BIT_PHONE', digits.slice(0, 3) + '-' + digits.slice(3));
-    props.deleteProperty('GIFT_PAYBOX_URL');
   } else {
-    ui.alert('לא זיהיתי את מה שהוזן. צריך מספר נייד (למשל 050-1234567) או קישור שמתחיל ב-https://');
+    ui.alert('לא זיהיתי את מה שהוזן. צריך קישור שמתחיל ב-https:// או מספר נייד (למשל 050-1234567).');
     return;
   }
   giftCache_ = undefined;
-  const gift = giftConfig_();
-  ui.alert(gift
-    ? `נשמר ✅\nבתזכורת של יום החתונה יופיע: ${gift.paybox || 'ביט למספר ' + gift.bit}\n` +
+  const line = giftLine_().trim();
+  ui.alert(line
+    ? `נשמר ✅\nכך זה ייראה בסוף התזכורת של יום החתונה:\n\n${line}\n\n` +
       '(אם כבר יצרת קישורי תזכורת ליום החתונה, צריך ליצור אותם מחדש)'
     : 'פרטי המתנה הוסרו ✅');
 }
@@ -554,8 +574,8 @@ let giftCache_;
 function giftConfig_() {
   if (giftCache_ === undefined) {
     const p = PropertiesService.getScriptProperties().getProperties();
-    giftCache_ = p.GIFT_PAYBOX_URL || p.GIFT_BIT_PHONE
-      ? { paybox: p.GIFT_PAYBOX_URL || '', bit: p.GIFT_BIT_PHONE || '' }
+    giftCache_ = p.GIFT_PAYBOX_URL || p.GIFT_BIT_PHONE || p.GIFT_BIT_URL
+      ? { paybox: p.GIFT_PAYBOX_URL || '', bit: p.GIFT_BIT_PHONE || '', bitUrl: p.GIFT_BIT_URL || '' }
       : null;
   }
   return giftCache_;
