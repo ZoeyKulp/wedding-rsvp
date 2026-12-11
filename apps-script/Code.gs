@@ -253,6 +253,9 @@ function setListValidation_(sh) {
 function trySheet_(fn) {
   try {
     fn();
+    // גוגל שיטס מבצע כתיבות באצווה בסוף ההרצה, אז השגיאה של הטבלה צצה רק שם, מחוץ ל-try.
+    // flush מבצע את הכתיבה עכשיו, כך שהשגיאה נתפסת כאן.
+    SpreadsheetApp.flush();
     return true;
   } catch (e) {
     console.warn('skipped: ' + e.message);
@@ -578,6 +581,7 @@ function generateThanks() {
   let where = 'בעמודה "שליחת תודה"';
   try {
     sh.getRange(2, C.thanksLink + 1, n, 1).setFormulas(links);
+    SpreadsheetApp.flush(); // כדי ששגיאה של טבלה תיתפס כאן ולא בסוף ההרצה
   } catch (e) {
     writeThanksSheet_(list);
     where = `בלשונית "${THANKS_SHEET}"`;
