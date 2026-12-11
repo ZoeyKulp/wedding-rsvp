@@ -77,14 +77,16 @@ const THANKS_CAME_MESSAGE =
   'שמחנו מאוד שבאתם לחגוג איתנו ביום המיוחד שלנו! ' +
   'היה לנו ממש כיף ומרגש, ואנחנו מקווים שגם אתם נהניתם! ' +
   'תודה מכל הלב, וניפגש בשמחות! ❤️\n\n' +
-  'ויקטוריה וידין';
+  'ויקטוריה וידין' +
+  '\n\n{photo}';
 
 const THANKS_GIFT_MESSAGE =
   'היי {name} ❤️\n\n' +
   'תודה רבה על המתנה הנדיבה ועל המחשבה! ' +
   'הצטערנו שלא יכולתם להגיע ולחגוג איתנו, אבל שמחנו להרגיש את האהבה שלכם גם מרחוק. ' +
   'תודה מכל הלב, וניפגש בשמחות! ❤️\n\n' +
-  'ויקטוריה וידין';
+  'ויקטוריה וידין' +
+  '\n\n{photo}';
 
 const THANKS_CAME_MESSAGE_EN =
   'Hi {name}! ❤️\n\n' +
@@ -92,7 +94,8 @@ const THANKS_CAME_MESSAGE_EN =
   'We had a great time and hope you did, too! ' +
   'Hope to see you at other שמחות soon!\n\n' +
   'Love,\n' +
-  'Victoria & Yadin';
+  'Victoria & Yadin' +
+  '\n\n{photo}';
 
 const THANKS_GIFT_MESSAGE_EN =
   'Hi {name}! ❤️\n\n' +
@@ -100,7 +103,8 @@ const THANKS_GIFT_MESSAGE_EN =
   'and sending such a generous gift. ' +
   'Hope to celebrate other occasions with you soon!\n\n' +
   'Love,\n' +
-  'Victoria & Yadin';
+  'Victoria & Yadin' +
+  '\n\n{photo}';
 
 // ================================================================
 
@@ -571,6 +575,7 @@ function fillMessage_(messageKey, row, id) {
     .split('{name}').join(String(row[C.name]).trim())
     .split('{link}').join(SITE_URL + (en ? 'en/' : '') + '?id=' + id)
     .split('{waze}').join(WAZE_URL)
+    .split('{photo}').join(SITE_URL + (en ? 'thanks/en/' : 'thanks/'))
     .split('{gift}').join(en ? '' : giftLine_());
 }
 
