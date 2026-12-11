@@ -241,9 +241,21 @@ function cleanGroups_(sh) {
 function setListValidation_(sh) {
   const rows = sh.getMaxRows() - 1;
   const list = values => SpreadsheetApp.newDataValidation().requireValueInList(values).setAllowInvalid(true).build();
-  sh.getRange(2, C.lang + 1, rows).setDataValidation(list(['עברית', 'אנגלית']));
-  sh.getRange(2, C.group + 1, rows).setDataValidation(list(GROUPS));
-  sh.getRange(2, C.thanks + 1, rows).setDataValidation(list(THANKS_TYPES));
+  trySheet_(() => sh.getRange(2, C.lang + 1, rows).setDataValidation(list(['עברית', 'אנגלית'])));
+  trySheet_(() => sh.getRange(2, C.group + 1, rows).setDataValidation(list(GROUPS)));
+  trySheet_(() => sh.getRange(2, C.thanks + 1, rows).setDataValidation(list(THANKS_TYPES)));
+}
+
+/**
+ * אם הגיליון הוגדר כ"טבלה" של גוגל שיטס, אי אפשר לשים רשימה נפתחת או עיצוב על עמודות שיש להן
+ * סוג נתונים. זה רק נוחות, אז מדלגים במקום לעצור את כל הפעולה.
+ */
+function trySheet_(fn) {
+  try {
+    fn();
+  } catch (e) {
+    console.warn('skipped: ' + e.message);
+  }
 }
 
 /** רק "מגיע" / "לא מגיע" / "אולי" נחשבים תשובה. כל ערך אחר בעמודת הסטטוס = עוד לא ענה. */
@@ -555,7 +567,7 @@ function generateThanks() {
     if (key === 'thanksCame') came++; else gift++;
     return [`=HYPERLINK("${waLink_(phone, fillMessage_(key, r, String(r[C.id]).trim()))}","שלח תודה 💌")`];
   });
-  sh.getRange(2, C.thanks + 1, n, 1).setValues(types);
+  trySheet_(() => sh.getRange(2, C.thanks + 1, n, 1).setValues(types));
   sh.getRange(2, C.thanksLink + 1, n, 1).setFormulas(links);
 
   let msg = `נוצרו ${came + gift} קישורי תודה ✅\n• ${came} "תודה שבאתם"\n• ${gift} "תודה על המתנה"\n\nהקישורים בעמודה "שליחת תודה".`;
@@ -588,7 +600,12 @@ function ensureHeaders_(sh) {
   const header = sh.getRange(1, 1, 1, COLUMNS.length);
   const values = header.getValues()[0];
   if (values.every((v, i) => v === COLUMNS[i][1])) return;
-  header.setValues([COLUMNS.map(c => c[1])]).setFontWeight('bold').setBackground('#e7ebe0');
+  // כותבים רק את הכותרות שחסרות, כל אחת לחוד, כדי לא לגעת בכותרות של טבלה קיימת
+  COLUMNS.forEach(([, title], i) => {
+    if (values[i] === title) return;
+    trySheet_(() => sh.getRange(1, i + 1).setValue(title));
+    trySheet_(() => sh.getRange(1, i + 1).setFontWeight('bold').setBackground('#e7ebe0'));
+  });
   setListValidation_(sh);
   buildSummary_(); // נוספו עמודות, אז גם הסיכום צריך להתעדכן
 }
