@@ -253,8 +253,10 @@ function setListValidation_(sh) {
 function trySheet_(fn) {
   try {
     fn();
+    return true;
   } catch (e) {
     console.warn('skipped: ' + e.message);
+    return false;
   }
 }
 
@@ -553,6 +555,7 @@ function generateThanks() {
 
   let came = 0, gift = 0, prefilled = 0;
   const types = [];
+  const list = []; // לגיבוי בלשונית נפרדת: [שם, סוג, קישור]
   const links = sh.getRange(2, 1, n, COLUMNS.length).getValues().map(r => {
     const name = String(r[C.name]).trim();
     let type = String(r[C.thanks]).trim();
@@ -565,17 +568,51 @@ function generateThanks() {
     const key = type === 'הגיע' ? 'thanksCame' : type === 'שלח מתנה' ? 'thanksGift' : '';
     if (!name || !phone || !key) return [''];
     if (key === 'thanksCame') came++; else gift++;
-    return [`=HYPERLINK("${waLink_(phone, fillMessage_(key, r, String(r[C.id]).trim()))}","שלח תודה 💌")`];
+    const formula = `=HYPERLINK("${waLink_(phone, fillMessage_(key, r, String(r[C.id]).trim()))}","שלח תודה 💌")`;
+    list.push([name, type, formula]);
+    return [formula];
   });
-  trySheet_(() => sh.getRange(2, C.thanks + 1, n, 1).setValues(types));
-  sh.getRange(2, C.thanksLink + 1, n, 1).setFormulas(links);
+  const typesWritten = trySheet_(() => sh.getRange(2, C.thanks + 1, n, 1).setValues(types));
 
-  let msg = `נוצרו ${came + gift} קישורי תודה ✅\n• ${came} "תודה שבאתם"\n• ${gift} "תודה על המתנה"\n\nהקישורים בעמודה "שליחת תודה".`;
+  // אם הגיליון הוא "טבלה" שלא מקבלת כתיבה לעמודה הזו, הקישורים נכתבים ללשונית נפרדת
+  let where = 'בעמודה "שליחת תודה"';
+  try {
+    sh.getRange(2, C.thanksLink + 1, n, 1).setFormulas(links);
+  } catch (e) {
+    writeThanksSheet_(list);
+    where = `בלשונית "${THANKS_SHEET}"`;
+  }
+
+  let msg = `נוצרו ${came + gift} קישורי תודה ✅\n• ${came} "תודה שבאתם"\n• ${gift} "תודה על המתנה"\n\nהקישורים ${where}.`;
   if (prefilled) {
-    msg += `\n\n${prefilled} מוזמנים שאישרו הגעה סומנו אוטומטית "הגיע" בעמודה "תודה".` +
+    msg += typesWritten
+      ? `\n\n${prefilled} מוזמנים שאישרו הגעה סומנו אוטומטית "הגיע" בעמודה "תודה".`
+      : `\n\n${prefilled} מוזמנים שאישרו הגעה, ועמודת "תודה" שלהם ריקה, קיבלו "תודה שבאתם".`;
+    msg +=
       '\nמי שאישר ובסוף לא הגיע: לשנות ל"לא לשלוח" או ל"שלח מתנה", ולהריץ שוב.';
   }
   ui.alert(msg);
+}
+
+const THANKS_SHEET = 'הודעות תודה';
+
+/** לשונית פשוטה (לא טבלה) עם שם, סוג תודה, קישור ותיבת "נשלח" */
+function writeThanksSheet_(list) {
+  const ss = SpreadsheetApp.getActive();
+  const t = ss.getSheetByName(THANKS_SHEET) || ss.insertSheet(THANKS_SHEET);
+  t.clear();
+  t.setRightToLeft(true);
+  t.getRange(1, 1, 1, 4).setValues([['שם', 'תודה', 'שליחה', 'נשלח']]).setFontWeight('bold').setBackground('#e6ebf3');
+  t.setFrozenRows(1);
+  if (list.length) {
+    t.getRange(2, 1, list.length, 2).setValues(list.map(([name, type]) => [name, type]));
+    t.getRange(2, 3, list.length, 1).setFormulas(list.map(([, , f]) => [f]));
+    t.getRange(2, 4, list.length, 1).insertCheckboxes();
+  }
+  t.setColumnWidth(1, 260);
+  t.setColumnWidth(2, 110);
+  t.setColumnWidth(3, 130);
+  ss.setActiveSheet(t);
 }
 
 // ---------------------- הודעות וואטסאפ ----------------------
