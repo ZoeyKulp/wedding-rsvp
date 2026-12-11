@@ -73,31 +73,33 @@ const DAY_MESSAGE_EN =
 
 // הודעות תודה אחרי החתונה. נבחרות לפי עמודת "תודה": "הגיע" או "שלח מתנה".
 const THANKS_CAME_MESSAGE =
-  'היי {name} 🤍\n' +
-  'תודה רבה שבאתם לשמוח איתנו בחתונה!\n' +
-  'היה לנו כיף גדול לחגוג יחד, והנוכחות שלכם הייתה בשבילנו מתנה אמיתית 💍\n\n' +
-  'אוהבים,\n' +
+  'היי {name} ❤️\n\n' +
+  'שמחנו מאוד שבאתם לחגוג איתנו ביום המיוחד שלנו! ' +
+  'היה לנו ממש כיף ומרגש, ואנחנו מקווים שגם אתם נהניתם! ' +
+  'תודה מכל הלב, וניפגש בשמחות! ❤️\n\n' +
   'ויקטוריה וידין';
 
 const THANKS_GIFT_MESSAGE =
-  'היי {name} 🤍\n' +
-  'תודה רבה על המתנה המרגשת!\n' +
-  'חבל שלא יכולתם להגיע, וחשבנו עליכם בחתונה 💍\n\n' +
-  'אוהבים,\n' +
+  'היי {name} ❤️\n\n' +
+  'תודה רבה על המתנה הנדיבה ועל המחשבה! ' +
+  'הצטערנו שלא יכולתם להגיע ולחגוג איתנו, אבל שמחנו להרגיש את האהבה שלכם גם מרחוק. ' +
+  'תודה מכל הלב, וניפגש בשמחות! ❤️\n\n' +
   'ויקטוריה וידין';
 
 const THANKS_CAME_MESSAGE_EN =
-  'Hi {name} 🤍\n' +
-  'Thank you so much for celebrating with us at our wedding!\n' +
-  'It meant the world to us to have you there 💍\n\n' +
-  'With love,\n' +
+  'Hi {name}! ❤️\n\n' +
+  "We're thrilled you were able to celebrate our special day with us! " +
+  'We had a great time and hope you did, too! ' +
+  'Hope to see you at other שמחות soon!\n\n' +
+  'Love,\n' +
   'Victoria & Yadin';
 
 const THANKS_GIFT_MESSAGE_EN =
-  'Hi {name} 🤍\n' +
-  'Thank you so much for your thoughtful gift!\n' +
-  "We missed you at the wedding and were thinking of you 💍\n\n" +
-  'With love,\n' +
+  'Hi {name}! ❤️\n\n' +
+  "We're sorry you couldn't be with us on our special day, but thank you so much for thinking of us " +
+  'and sending such a generous gift. ' +
+  'Hope to celebrate other occasions with you soon!\n\n' +
+  'Love,\n' +
   'Victoria & Yadin';
 
 // ================================================================
