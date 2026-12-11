@@ -71,13 +71,47 @@ const DAY_MESSAGE_EN =
   'Navigate with Waze 🚗\n' +
   '{waze}';
 
+// הודעות תודה אחרי החתונה. נבחרות לפי עמודת "תודה": "הגיע" או "שלח מתנה".
+const THANKS_CAME_MESSAGE =
+  'היי {name} 🤍\n' +
+  'תודה רבה שבאתם לשמוח איתנו בחתונה!\n' +
+  'היה לנו כיף גדול לחגוג יחד, והנוכחות שלכם הייתה בשבילנו מתנה אמיתית 💍\n\n' +
+  'אוהבים,\n' +
+  'ויקטוריה וידין';
+
+const THANKS_GIFT_MESSAGE =
+  'היי {name} 🤍\n' +
+  'תודה רבה על המתנה המרגשת!\n' +
+  'חבל שלא יכולתם להגיע, וחשבנו עליכם בחתונה 💍\n\n' +
+  'אוהבים,\n' +
+  'ויקטוריה וידין';
+
+const THANKS_CAME_MESSAGE_EN =
+  'Hi {name} 🤍\n' +
+  'Thank you so much for celebrating with us at our wedding!\n' +
+  'It meant the world to us to have you there 💍\n\n' +
+  'With love,\n' +
+  'Victoria & Yadin';
+
+const THANKS_GIFT_MESSAGE_EN =
+  'Hi {name} 🤍\n' +
+  'Thank you so much for your thoughtful gift!\n' +
+  "We missed you at the wedding and were thinking of you 💍\n\n" +
+  'With love,\n' +
+  'Victoria & Yadin';
+
 // ================================================================
 
 const MESSAGES = {
   invite: { he: INVITE_MESSAGE, en: INVITE_MESSAGE_EN },
   nudge: { he: NUDGE_MESSAGE, en: NUDGE_MESSAGE_EN },
   day: { he: DAY_MESSAGE, en: DAY_MESSAGE_EN },
+  thanksCame: { he: THANKS_CAME_MESSAGE, en: THANKS_CAME_MESSAGE_EN },
+  thanksGift: { he: THANKS_GIFT_MESSAGE, en: THANKS_GIFT_MESSAGE_EN },
 };
+
+// ערכי עמודת "תודה"
+const THANKS_TYPES = ['הגיע', 'שלח מתנה', 'לא לשלוח'];
 
 const GUESTS_SHEET = 'מוזמנים';
 const SUMMARY_SHEET = 'סיכום';
@@ -102,6 +136,8 @@ const COLUMNS = [
   ['remind', 'תזכורת'],
   ['lang', 'שפה'],
   ['group', 'קבוצה'],
+  ['thanks', 'תודה'],
+  ['thanksLink', 'שליחת תודה'],
 ];
 
 // הקבוצות ברשימה הנפתחת של עמודת "קבוצה" ובטבלת הסיכום. אפשר להוסיף או לשנות כאן.
@@ -119,6 +155,7 @@ function onOpen() {
     .addSeparator()
     .addItem('תזכורת: למי שעוד לא ענה', 'remindPending')
     .addItem('תזכורת: יום החתונה (למגיעים)', 'remindWeddingDay')
+    .addItem('💌 הודעת תודה', 'generateThanks')
     .addSeparator()
     .addItem('🎁 הגדרת פרטי מתנה', 'setupGift')
     .addItem('📊 רענון דף הסיכום', 'refreshSummary')
@@ -200,6 +237,7 @@ function setListValidation_(sh) {
   const list = values => SpreadsheetApp.newDataValidation().requireValueInList(values).setAllowInvalid(true).build();
   sh.getRange(2, C.lang + 1, rows).setDataValidation(list(['עברית', 'אנגלית']));
   sh.getRange(2, C.group + 1, rows).setDataValidation(list(GROUPS));
+  sh.getRange(2, C.thanks + 1, rows).setDataValidation(list(THANKS_TYPES));
 }
 
 /** רק "מגיע" / "לא מגיע" / "אולי" נחשבים תשובה. כל ערך אחר בעמודת הסטטוס = עוד לא ענה. */
@@ -475,6 +513,51 @@ function generateReminders_(shouldRemind, messageKey, label) {
   });
   sh.getRange(2, C.remind + 1, n, 1).setFormulas(links);
   ui.alert(`נוצרו ${made} קישורי תזכורת ${label} ✅\nהם בעמודה "תזכורת".`);
+}
+
+// ---------------------- תודה אחרי החתונה ----------------------
+
+/**
+ * ממלא את עמודת "שליחת תודה" לפי עמודת "תודה":
+ * "הגיע" = תודה שבאתם, "שלח מתנה" = תודה על המתנה, "לא לשלוח" / ריק = בלי קישור.
+ * מי שאישר הגעה ועמודת "תודה" שלו ריקה מסומן אוטומטית "הגיע" (אפשר לשנות ולהריץ שוב).
+ */
+function generateThanks() {
+  const ui = SpreadsheetApp.getUi();
+  const sh = guestsSheet_();
+  const n = sh.getLastRow() - 1;
+  if (n < 1) {
+    ui.alert('אין מוזמנים בגיליון עדיין.');
+    return;
+  }
+  ensureHeaders_(sh);
+  setListValidation_(sh);
+
+  let came = 0, gift = 0, prefilled = 0;
+  const types = [];
+  const links = sh.getRange(2, 1, n, COLUMNS.length).getValues().map(r => {
+    const name = String(r[C.name]).trim();
+    let type = String(r[C.thanks]).trim();
+    if (name && !type && r[C.status] === 'מגיע') {
+      type = 'הגיע';
+      prefilled++;
+    }
+    types.push([type]);
+    const phone = normalizePhone_(r[C.phone]);
+    const key = type === 'הגיע' ? 'thanksCame' : type === 'שלח מתנה' ? 'thanksGift' : '';
+    if (!name || !phone || !key) return [''];
+    if (key === 'thanksCame') came++; else gift++;
+    return [`=HYPERLINK("${waLink_(phone, fillMessage_(key, r, String(r[C.id]).trim()))}","שלח תודה 💌")`];
+  });
+  sh.getRange(2, C.thanks + 1, n, 1).setValues(types);
+  sh.getRange(2, C.thanksLink + 1, n, 1).setFormulas(links);
+
+  let msg = `נוצרו ${came + gift} קישורי תודה ✅\n• ${came} "תודה שבאתם"\n• ${gift} "תודה על המתנה"\n\nהקישורים בעמודה "שליחת תודה".`;
+  if (prefilled) {
+    msg += `\n\n${prefilled} מוזמנים שאישרו הגעה סומנו אוטומטית "הגיע" בעמודה "תודה".` +
+      '\nמי שאישר ובסוף לא הגיע: לשנות ל"לא לשלוח" או ל"שלח מתנה", ולהריץ שוב.';
+  }
+  ui.alert(msg);
 }
 
 // ---------------------- הודעות וואטסאפ ----------------------
